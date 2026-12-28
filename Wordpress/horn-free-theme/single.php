@@ -14,7 +14,7 @@ get_header();
 					<div class="blog-meta"><time datetime="<?php echo esc_attr( get_the_date( DATE_W3C ) ); ?>"><?php echo esc_html( get_the_date() ); ?></time><span aria-hidden="true">&middot;</span><span><?php echo esc_html( horn_free_theme_reading_time() ); ?></span></div>
 					<?php
 					$share_url   = get_permalink();
-					$share_title = wp_strip_all_tags( get_the_title() );
+					$share_title = html_entity_decode( wp_strip_all_tags( get_the_title() ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 					?>
 					<nav class="blog-share" aria-label="<?php esc_attr_e( 'Share this story', 'horn-free-theme' ); ?>">
 						<span><?php esc_html_e( 'Share', 'horn-free-theme' ); ?></span>

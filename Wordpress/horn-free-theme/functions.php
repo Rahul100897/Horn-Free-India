@@ -289,6 +289,16 @@ function horn_free_theme_filter_primary_menu_items( $items, $args ) {
 }
 add_filter( 'wp_nav_menu_objects', 'horn_free_theme_filter_primary_menu_items', 10, 2 );
 
+/** Keep homepage section links working in WordPress-managed menus on every page. */
+function horn_free_theme_menu_section_links( $atts ) {
+	$sections = array( '#problem', '#action', '#ask', '#proof', '#momentum', '#story', '#journal', '#spread' );
+	if ( isset( $atts['href'] ) && in_array( $atts['href'], $sections, true ) ) {
+		$atts['href'] = home_url( '/' . $atts['href'] );
+	}
+	return $atts;
+}
+add_filter( 'nav_menu_link_attributes', 'horn_free_theme_menu_section_links' );
+
 /** Ensure Blog remains available even when a custom primary menu is active. */
 function horn_free_theme_add_blog_menu_item( $items, $args ) {
 	if ( isset( $args->theme_location ) && 'menu-1' === $args->theme_location && false === strpos( $items, horn_free_theme_blog_url() ) ) {
