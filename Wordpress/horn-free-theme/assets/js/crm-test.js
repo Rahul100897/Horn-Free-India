@@ -36,7 +36,7 @@
         if (match) {
           country.value = "India";
           state.value = result.data.state;
-          if (locationStatus) locationStatus.textContent = "State suggested from your IP. Please confirm or change it.";
+          if (locationStatus) locationStatus.textContent = "State suggested from your location. Please confirm or change it.";
           return;
         }
       }
