@@ -4,6 +4,51 @@
   if (!form) return;
   var attempted = false;
   var busy = false;
+  var state = form.elements.namedItem("state");
+  var country = form.elements.namedItem("country");
+  var locationStatus = document.getElementById("crm-location-status");
+  var stateTouched = false;
+  state.addEventListener("change", function () {
+    stateTouched = true;
+    if (locationStatus) locationStatus.textContent = "Your selected Indian state will be used.";
+  });
+
+  async function suggestLocation() {
+    if (!state || state.disabled) return;
+    try {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 6500);
+      var response;
+      try {
+        response = await fetch(hfiCrmTest.ajaxUrl, {
+          method: "POST", credentials: "same-origin", signal: controller.signal,
+          body: new URLSearchParams({ action: "hfi_crm_test_location", nonce: form.elements.namedItem("nonce").value })
+        });
+        var result = await response.json();
+      } finally {
+        clearTimeout(timer);
+      }
+      // Never override a visitor choice, browser-restored selection or submitted form.
+      if (stateTouched || state.value || attempted || busy) return;
+      if (!response.ok || !result.success || !result.data) throw new Error("Location unavailable");
+      if (result.data.country_code === "IN" && result.data.state) {
+        var match = Array.prototype.some.call(state.options, function (option) { return option.value === result.data.state; });
+        if (match) {
+          country.value = "India";
+          state.value = result.data.state;
+          if (locationStatus) locationStatus.textContent = "State suggested from your IP. Please confirm or change it.";
+          return;
+        }
+      }
+      if (locationStatus) locationStatus.textContent = result.data.country_code && result.data.country_code !== "IN"
+        ? "You appear to be outside India. Please select an Indian state manually."
+        : "We couldn’t identify your state. Please select an Indian state manually.";
+    } catch (error) {
+      if (!stateTouched && !state.value && locationStatus) locationStatus.textContent = "Please select an Indian state manually.";
+    }
+  }
+  suggestLocation();
+
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     if (attempted || busy || !form.reportValidity()) return;

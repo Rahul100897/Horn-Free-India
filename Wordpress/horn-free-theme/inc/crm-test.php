@@ -80,6 +80,57 @@ function horn_free_theme_crm_test_states() {
 	return $states;
 }
 
+/** Match location-provider names to the CRM's canonical state names. */
+function horn_free_theme_crm_test_match_state( $region, $states ) {
+	$normalize = static function ( $value ) { return preg_replace( '/[^a-z0-9]/', '', strtolower( $value ) ); };
+	$region = $normalize( $region );
+	$aliases = array(
+		'nationalcapitalterritoryofdelhi' => 'delhi', 'nctofdelhi' => 'delhi',
+		'orissa' => 'odisha', 'pondicherry' => 'puducherry', 'uttaranchal' => 'uttarakhand',
+		'dadraandnagarhaveli' => 'dadraandnagarhavelianddamananddiu',
+		'damananddiu' => 'dadraandnagarhavelianddamananddiu',
+	);
+	$region = $aliases[ $region ] ?? $region;
+	foreach ( $states as $state ) {
+		if ( $region && $normalize( $state ) === $region ) {
+			return $state;
+		}
+	}
+	return '';
+}
+
+/** Approximate visitor location; never accept an arbitrary IP from request parameters. */
+function horn_free_theme_crm_test_location() {
+	check_ajax_referer( 'hfi_crm_test', 'nonce' );
+	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : '';
+	$fallback = array( 'country_code' => '', 'state' => '' );
+	if ( ! is_string( $ip ) || ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+		wp_send_json_success( $fallback );
+	}
+	$key = 'hfi_crm_geo_' . substr( wp_hash( $ip ), 0, 32 );
+	$location = get_transient( $key );
+	if ( false === $location ) {
+		$response = wp_remote_get( 'https://ipwho.is/' . rawurlencode( $ip ) . '?fields=success,country_code,region', array(
+			'timeout' => 4, 'redirection' => 0, 'limit_response_size' => 8192,
+			'headers' => array( 'Accept' => 'application/json' ),
+		) );
+		$body = ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ? json_decode( wp_remote_retrieve_body( $response ), true ) : null;
+		$location = array( 'country_code' => '', 'region' => '' );
+		if ( is_array( $body ) && ! empty( $body['success'] ) && isset( $body['country_code'] ) && is_string( $body['country_code'] ) && preg_match( '/^[A-Z]{2}$/', $body['country_code'] ) ) {
+			$location['country_code'] = $body['country_code'];
+			$location['region'] = isset( $body['region'] ) && is_string( $body['region'] ) ? sanitize_text_field( $body['region'] ) : '';
+		}
+		// Only coarse location is cached, under a hashed key; no raw IP is stored here.
+		set_transient( $key, $location, $location['country_code'] ? 6 * HOUR_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
+	}
+	wp_send_json_success( array(
+		'country_code' => $location['country_code'],
+		'state' => 'IN' === $location['country_code'] ? horn_free_theme_crm_test_match_state( $location['region'], horn_free_theme_crm_test_states() ) : '',
+	) );
+}
+add_action( 'wp_ajax_hfi_crm_test_location', 'horn_free_theme_crm_test_location' );
+add_action( 'wp_ajax_nopriv_hfi_crm_test_location', 'horn_free_theme_crm_test_location' );
+
 /** Extract bounded plain-text validation details without exposing a raw CRM response. */
 function horn_free_theme_crm_test_validation_message( $body ) {
 	$details = array();
@@ -114,9 +165,13 @@ function horn_free_theme_crm_test_submit() {
 	$name = isset( $_POST['full_name'] ) ? sanitize_text_field( wp_unslash( $_POST['full_name'] ) ) : '';
 	$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 	$state = isset( $_POST['state'] ) ? sanitize_text_field( wp_unslash( $_POST['state'] ) ) : '';
+	$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : 'India';
 	$request_id = isset( $_POST['request_id'] ) ? sanitize_text_field( wp_unslash( $_POST['request_id'] ) ) : '';
 	if ( ! $name || strlen( $name ) > 200 || ! $state || strlen( $state ) > 200 || ! is_email( $email ) || ! preg_match( '/^[a-f0-9-]{36}$/i', $request_id ) ) {
 		wp_send_json_error( array( 'message' => 'Enter a valid full name, state and email, then try again.' ), 422 );
+	}
+	if ( 'India' !== $country ) {
+		wp_send_json_error( array( 'message' => 'This campaign currently accepts India and Indian states only.' ), 422 );
 	}
 	$states = horn_free_theme_crm_test_states();
 	if ( ! $states ) {
@@ -145,7 +200,7 @@ function horn_free_theme_crm_test_submit() {
 		'redirection' => 0,
 		'limit_response_size' => 65536,
 		'headers' => array( 'Content-Type' => 'application/json', 'Accept' => 'application/json' ),
-		'body' => wp_json_encode( array( 'full_name' => $name, 'email' => $email, 'state' => $state ) ),
+		'body' => wp_json_encode( array( 'full_name' => $name, 'email' => $email, 'state' => $state, 'country' => $country ) ),
 	) );
 	if ( is_wp_error( $response ) ) {
 		wp_send_json_error( array( 'message' => 'The CRM response could not be confirmed. Check the CRM and inboxes before retrying; the request may have been received.', 'attempted' => true ), 502 );
