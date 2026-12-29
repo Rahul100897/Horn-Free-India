@@ -1,6 +1,7 @@
 <?php
 /** Dedicated CRM test view, served only by the theme route. */
 defined( 'ABSPATH' ) || exit;
+$crm_states = horn_free_theme_crm_test_states();
 get_header();
 ?>
 <main id="main" class="section">
@@ -18,10 +19,10 @@ get_header();
 					<div hidden aria-hidden="true"><label for="crm-website">Leave this field empty</label><input id="crm-website" name="website" tabindex="-1" autocomplete="off"></div>
 					<div class="field-row">
 						<div class="field"><label for="crm-name">Full Name</label><input id="crm-name" name="full_name" autocomplete="name" maxlength="200" required></div>
-						<div class="field"><label for="crm-state">State</label><input id="crm-state" name="state" autocomplete="address-level1" maxlength="200" required></div>
+						<div class="field"><label for="crm-state">State</label><select id="crm-state" name="state" autocomplete="address-level1" aria-describedby="crm-state-help" required <?php disabled( empty( $crm_states ) ); ?>><option value="">Select state / union territory</option><?php foreach ( $crm_states as $crm_state ) : ?><option value="<?php echo esc_attr( $crm_state ); ?>"><?php echo esc_html( $crm_state ); ?></option><?php endforeach; ?></select><small id="crm-state-help"><?php echo $crm_states ? 'India — states and union territories' : 'States could not be loaded. Please reload the page to try again.'; ?></small></div>
 					</div>
 					<div class="field"><label for="crm-email">Email</label><input id="crm-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
-					<button class="btn btn-primary btn-block" type="submit">Submit test &amp; send emails</button>
+					<button class="btn btn-primary btn-block" type="submit" <?php disabled( empty( $crm_states ) ); ?>>Submit test &amp; send emails</button>
 					<p class="crm-test-status" id="crm-test-status" role="status" aria-live="polite" tabindex="-1"></p>
 				</form>
 			</section>

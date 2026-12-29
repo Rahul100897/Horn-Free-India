@@ -35,6 +35,38 @@ function horn_free_theme_crm_test_assets() {
 }
 add_action( 'wp_enqueue_scripts', 'horn_free_theme_crm_test_assets', 20 );
 
+/** Cache the CRM's allowed India state names for the dropdown and submission validation. */
+function horn_free_theme_crm_test_states() {
+	$cached = get_transient( 'hfi_crm_india_states' );
+	if ( is_array( $cached ) && $cached ) {
+		return $cached;
+	}
+	$response = wp_remote_get( 'https://hornfreeindia.advantium.in/api/states?country=India', array(
+		'timeout' => 10,
+		'redirection' => 0,
+		'limit_response_size' => 65536,
+		'headers' => array( 'Accept' => 'application/json' ),
+	) );
+	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		return array();
+	}
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( ! is_array( $body ) || empty( $body['data'] ) || ! is_array( $body['data'] ) ) {
+		return array();
+	}
+	$states = array();
+	foreach ( $body['data'] as $state ) {
+		if ( is_string( $state ) && '' !== trim( $state ) ) {
+			$states[] = sanitize_text_field( $state );
+		}
+	}
+	$states = array_values( array_unique( $states ) );
+	if ( $states ) {
+		set_transient( 'hfi_crm_india_states', $states, HOUR_IN_SECONDS );
+	}
+	return $states;
+}
+
 /** Extract bounded plain-text validation details without exposing a raw CRM response. */
 function horn_free_theme_crm_test_validation_message( $body ) {
 	$details = array();
@@ -72,6 +104,13 @@ function horn_free_theme_crm_test_submit() {
 	$request_id = isset( $_POST['request_id'] ) ? sanitize_text_field( wp_unslash( $_POST['request_id'] ) ) : '';
 	if ( ! $name || strlen( $name ) > 200 || ! $state || strlen( $state ) > 200 || ! is_email( $email ) || ! preg_match( '/^[a-f0-9-]{36}$/i', $request_id ) ) {
 		wp_send_json_error( array( 'message' => 'Enter a valid full name, state and email, then try again.' ), 422 );
+	}
+	$states = horn_free_theme_crm_test_states();
+	if ( ! $states ) {
+		wp_send_json_error( array( 'message' => 'States are temporarily unavailable. Please reload the page and try again.' ), 503 );
+	}
+	if ( ! in_array( $state, $states, true ) ) {
+		wp_send_json_error( array( 'message' => 'Please select a state or union territory from the dropdown.' ), 422 );
 	}
 
 	// A single page submission must not trigger the CRM twice, including after a timeout.
