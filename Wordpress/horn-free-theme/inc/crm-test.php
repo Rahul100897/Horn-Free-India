@@ -37,6 +37,31 @@ function horn_free_theme_crm_test_assets() {
 }
 add_action( 'wp_enqueue_scripts', 'horn_free_theme_crm_test_assets', 20 );
 
+/** Extract bounded plain-text validation details without exposing a raw CRM response. */
+function horn_free_theme_crm_test_validation_message( $body ) {
+	$details = array();
+	if ( is_array( $body ) && isset( $body['errors'] ) && is_array( $body['errors'] ) ) {
+		foreach ( $body['errors'] as $field => $messages ) {
+			$messages = is_array( $messages ) ? $messages : array( $messages );
+			array_walk_recursive( $messages, static function ( $message ) use ( &$details, $field ) {
+				if ( is_string( $message ) && count( $details ) < 5 ) {
+					$label = is_string( $field ) ? sanitize_text_field( $field ) . ': ' : '';
+					$details[] = $label . sanitize_text_field( $message );
+				}
+			} );
+		}
+	}
+	if ( ! $details && is_array( $body ) ) {
+		foreach ( array( 'message', 'error' ) as $field ) {
+			if ( ! empty( $body[ $field ] ) && is_string( $body[ $field ] ) ) {
+				$details[] = sanitize_text_field( $body[ $field ] );
+				break;
+			}
+		}
+	}
+	return $details ? substr( implode( ' ', $details ), 0, 600 ) : 'The CRM did not provide field details. Ask the CRM developer to check the validation rules or duplicate-email restriction.';
+}
+
 /** Only this test action contacts the CRM; homepage handlers remain independent. */
 function horn_free_theme_crm_test_submit() {
 	if ( ! current_user_can( 'edit_posts' ) ) {
@@ -69,6 +94,14 @@ function horn_free_theme_crm_test_submit() {
 	}
 	$code = wp_remote_retrieve_response_code( $response );
 	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( 422 === $code ) {
+		// A validation rejection can be corrected and explicitly submitted again.
+		delete_option( $key );
+		wp_send_json_error( array(
+			'message' => 'CRM rejected the submission (HTTP 422): ' . horn_free_theme_crm_test_validation_message( $body ),
+			'attempted' => false,
+		), 422 );
+	}
 	if ( $code < 200 || $code >= 300 || ( 204 !== $code && ! is_array( $body ) ) || ( is_array( $body ) && isset( $body['success'] ) && false === $body['success'] ) || ( is_array( $body ) && ! empty( $body['error'] ) ) ) {
 		wp_send_json_error( array( 'message' => 'The CRM did not confirm success (HTTP ' . absint( $code ) . '). Check its records before starting another test.', 'attempted' => true ), 502 );
 	}
