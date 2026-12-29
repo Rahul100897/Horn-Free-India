@@ -1,5 +1,5 @@
 <?php
-/** Isolated, editor-only CRM integration test. */
+/** Isolated CRM integration test, independent of the homepage form. */
 
 function horn_free_theme_is_crm_test() {
 	global $wp;
@@ -29,11 +29,9 @@ function horn_free_theme_crm_test_assets() {
 		return;
 	}
 	wp_add_inline_style( 'horn-free-theme-site', '.crm-test-shell{max-width:780px}.crm-test-card{padding:clamp(1.25rem,4vw,2rem);border-radius:var(--radius)}.crm-test-card h2{margin-top:0}.crm-test-notice{padding:1rem 1.2rem;border:1px solid var(--line);border-radius:10px;margin:1.5rem 0}.crm-test-status{margin:0;color:var(--dark-soft)}.crm-test-status:empty{display:none}.crm-test-form .btn{white-space:normal}.crm-test-form .btn:disabled{opacity:.65;cursor:wait}' );
-	if ( current_user_can( 'edit_posts' ) ) {
-		$path = get_template_directory() . '/assets/js/crm-test.js';
-		wp_enqueue_script( 'horn-free-crm-test', get_template_directory_uri() . '/assets/js/crm-test.js', array(), filemtime( $path ), true );
-		wp_localize_script( 'horn-free-crm-test', 'hfiCrmTest', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
-	}
+	$path = get_template_directory() . '/assets/js/crm-test.js';
+	wp_enqueue_script( 'horn-free-crm-test', get_template_directory_uri() . '/assets/js/crm-test.js', array(), filemtime( $path ), true );
+	wp_localize_script( 'horn-free-crm-test', 'hfiCrmTest', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 }
 add_action( 'wp_enqueue_scripts', 'horn_free_theme_crm_test_assets', 20 );
 
@@ -64,10 +62,10 @@ function horn_free_theme_crm_test_validation_message( $body ) {
 
 /** Only this test action contacts the CRM; homepage handlers remain independent. */
 function horn_free_theme_crm_test_submit() {
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_send_json_error( array( 'message' => 'Please log in with a WordPress editor or administrator account.' ), 403 );
-	}
 	check_ajax_referer( 'hfi_crm_test', 'nonce' );
+	if ( ! empty( $_POST['website'] ) ) {
+		wp_send_json_error( array( 'message' => 'The submission could not be accepted.' ), 400 );
+	}
 	$name = isset( $_POST['full_name'] ) ? sanitize_text_field( wp_unslash( $_POST['full_name'] ) ) : '';
 	$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 	$state = isset( $_POST['state'] ) ? sanitize_text_field( wp_unslash( $_POST['state'] ) ) : '';
@@ -81,6 +79,14 @@ function horn_free_theme_crm_test_submit() {
 	if ( ! add_option( $key, time(), '', false ) ) {
 		wp_send_json_error( array( 'message' => 'This submission was already attempted. Check the CRM before starting another test.', 'attempted' => true ), 409 );
 	}
+	// Limit public submissions without storing the visitor's raw IP address.
+	$address = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+	$rate_key = 'hfi_crm_rate_' . substr( wp_hash( $address ), 0, 32 );
+	if ( get_transient( $rate_key ) ) {
+		delete_option( $key );
+		wp_send_json_error( array( 'message' => 'Please wait one minute before submitting another test.', 'attempted' => false ), 429 );
+	}
+	set_transient( $rate_key, 1, MINUTE_IN_SECONDS );
 	wp_schedule_single_event( time() + DAY_IN_SECONDS, 'hfi_crm_test_cleanup', array( $key ) );
 	$response = wp_remote_post( 'https://hornfreeindia.advantium.in/api/supporters', array(
 		'timeout' => 20,
@@ -97,6 +103,7 @@ function horn_free_theme_crm_test_submit() {
 	if ( 422 === $code ) {
 		// A validation rejection can be corrected and explicitly submitted again.
 		delete_option( $key );
+		delete_transient( $rate_key );
 		wp_send_json_error( array(
 			'message' => 'CRM rejected the submission (HTTP 422): ' . horn_free_theme_crm_test_validation_message( $body ),
 			'attempted' => false,
