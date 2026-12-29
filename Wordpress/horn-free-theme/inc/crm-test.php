@@ -28,7 +28,20 @@ function horn_free_theme_crm_test_assets() {
 	if ( ! horn_free_theme_is_crm_test() ) {
 		return;
 	}
-	wp_add_inline_style( 'horn-free-theme-site', '.crm-test-shell{max-width:780px}.crm-test-card{padding:clamp(1.25rem,4vw,2rem);border-radius:var(--radius)}.crm-test-card h2{margin-top:0}.crm-test-notice{padding:1rem 1.2rem;border:1px solid var(--line);border-radius:10px;margin:1.5rem 0}.crm-test-status{margin:0;color:var(--dark-soft)}.crm-test-status:empty{display:none}.crm-test-form .btn{white-space:normal}.crm-test-form .btn:disabled{opacity:.65;cursor:wait}' );
+	wp_add_inline_style( 'horn-free-theme-site', '
+		.crm-test-shell{max-width:780px}
+		.crm-test-card{padding:clamp(1.25rem,4vw,2rem);border-radius:var(--radius)}
+		.crm-test-card h2{margin-top:0}
+		.crm-test-notice{padding:1rem 1.2rem;border:1px solid var(--line);border-radius:10px;margin:1.5rem 0}
+		.crm-test-status{margin:0;color:var(--dark-soft)}
+		.crm-test-status:empty{display:none}
+		.crm-test-form .field-row{align-items:start}
+		.crm-test-form .field{align-content:start}
+		.crm-test-form input:not([type="hidden"]),.crm-test-form select{height:52px;line-height:1.4;margin:0}
+		.crm-test-form small{font-size:.78rem;line-height:1.45;color:var(--dark-soft)}
+		.crm-test-form .btn{white-space:normal}
+		.crm-test-form .btn:disabled{opacity:.65;cursor:wait}
+	' );
 	$path = get_template_directory() . '/assets/js/crm-test.js';
 	wp_enqueue_script( 'horn-free-crm-test', get_template_directory_uri() . '/assets/js/crm-test.js', array(), filemtime( $path ), true );
 	wp_localize_script( 'horn-free-crm-test', 'hfiCrmTest', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
