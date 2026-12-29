@@ -171,7 +171,7 @@ function horn_free_theme_crm_test_submit() {
 		wp_send_json_error( array( 'message' => 'Enter a valid full name, state and email, then try again.' ), 422 );
 	}
 	if ( 'India' !== $country ) {
-		wp_send_json_error( array( 'message' => 'This campaign currently accepts India and Indian states only.' ), 422 );
+		wp_send_json_error( array( 'message' => 'Please select a valid country from the dropdown.' ), 422 );
 	}
 	$states = horn_free_theme_crm_test_states();
 	if ( ! $states ) {

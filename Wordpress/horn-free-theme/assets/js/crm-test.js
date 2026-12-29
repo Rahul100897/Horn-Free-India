@@ -10,7 +10,7 @@
   var stateTouched = false;
   state.addEventListener("change", function () {
     stateTouched = true;
-    if (locationStatus) locationStatus.textContent = "Your selected Indian state will be used.";
+    if (locationStatus) locationStatus.textContent = "Your selected state will be used.";
   });
 
   async function suggestLocation() {
@@ -40,11 +40,9 @@
           return;
         }
       }
-      if (locationStatus) locationStatus.textContent = result.data.country_code && result.data.country_code !== "IN"
-        ? "You appear to be outside India. Please select an Indian state manually."
-        : "We couldn’t identify your state. Please select an Indian state manually.";
+      if (locationStatus) locationStatus.textContent = "";
     } catch (error) {
-      if (!stateTouched && !state.value && locationStatus) locationStatus.textContent = "Please select an Indian state manually.";
+      if (!stateTouched && !state.value && locationStatus) locationStatus.textContent = "";
     }
   }
   suggestLocation();
