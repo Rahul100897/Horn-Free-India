@@ -470,6 +470,7 @@ function horn_free_theme_seed_viksit_bharat_blog( $skip_capability_check = false
 add_action( 'admin_init', 'horn_free_theme_seed_viksit_bharat_blog' );
 
 require get_template_directory() . '/inc/acf-fields.php';
+require get_template_directory() . '/inc/crm-test.php';
 
 /**
  * Implement the Custom Header feature.
