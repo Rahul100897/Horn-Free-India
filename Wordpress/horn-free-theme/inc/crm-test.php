@@ -60,23 +60,38 @@ function horn_free_theme_crm_test_states() {
 		'limit_response_size' => 65536,
 		'headers' => array( 'Accept' => 'application/json' ),
 	) );
-	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-		return array();
-	}
-	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-	if ( ! is_array( $body ) || empty( $body['data'] ) || ! is_array( $body['data'] ) ) {
-		return array();
-	}
+	$body = ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response )
+		? json_decode( wp_remote_retrieve_body( $response ), true ) : null;
 	$states = array();
-	foreach ( $body['data'] as $state ) {
+	foreach ( is_array( $body ) && isset( $body['data'] ) && is_array( $body['data'] ) ? $body['data'] : array() as $state ) {
 		if ( is_string( $state ) && '' !== trim( $state ) ) {
 			$states[] = sanitize_text_field( $state );
 		}
 	}
 	$states = array_values( array_unique( $states ) );
 	if ( $states ) {
+		update_option( 'hfi_crm_india_states_last_good', $states, false );
 		set_transient( 'hfi_crm_india_states', $states, HOUR_IN_SECONDS );
+		return $states;
 	}
+	// A failed lookup must not disable the form or reject an otherwise valid state.
+	$states = get_option( 'hfi_crm_india_states_last_good', array() );
+	if ( ! is_array( $states ) || ! $states ) {
+		// Canonical names verified against the CRM's India states endpoint.
+		$states = array(
+			'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh',
+			'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
+			'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat',
+			'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand',
+			'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh',
+			'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland',
+			'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim',
+			'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+			'Uttarakhand', 'West Bengal',
+		);
+	}
+	// Retry the API after a short backoff, using the same list for validation.
+	set_transient( 'hfi_crm_india_states', $states, 5 * MINUTE_IN_SECONDS );
 	return $states;
 }
 
