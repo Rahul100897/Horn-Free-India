@@ -6,6 +6,11 @@
   var busy = false;
   var state = form.elements.namedItem("state");
   var country = form.elements.namedItem("country");
+  var email = form.elements.namedItem("email");
+  email.addEventListener("input", function () {
+    email.removeAttribute("aria-invalid");
+    email.removeAttribute("aria-describedby");
+  });
   var locationStatus = document.getElementById("crm-location-status");
   var stateTouched = false;
   state.addEventListener("change", function () {
@@ -53,6 +58,7 @@
     busy = true;
     var button = form.querySelector('[type="submit"]');
     var status = document.getElementById("crm-test-status");
+    var duplicateEmail = false;
     button.disabled = true;
     button.textContent = "Submitting to CRM…";
     status.textContent = "Please wait. Submit only once.";
@@ -66,10 +72,16 @@
       var result = await response.json();
       attempted = result.success || !!(result.data && result.data.attempted);
       if (!response.ok || !result.success) {
+        duplicateEmail = !!(result.data && result.data.code === "email_exists");
+        if (duplicateEmail) {
+          email.setAttribute("aria-invalid", "true");
+          email.setAttribute("aria-describedby", "crm-test-status");
+        }
         throw new Error(result.data && result.data.message ? result.data.message : "The request could not be confirmed. Check the CRM before retrying.");
       }
       status.textContent = result.data.message;
       button.textContent = "Test submitted";
+      window.location.assign(hfiCrmTest.thankYouUrl);
     } catch (error) {
       // A lost response is ambiguous: do not automatically resend an email-triggering POST.
       if (!(error instanceof Error) || !error.message) attempted = true;
@@ -80,7 +92,8 @@
       busy = false;
       form.removeAttribute("aria-busy");
       button.disabled = attempted;
-      status.focus();
+      if (duplicateEmail) email.focus();
+      else status.focus();
     }
   });
 })();

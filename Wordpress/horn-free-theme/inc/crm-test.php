@@ -3,7 +3,7 @@
 
 function horn_free_theme_is_crm_test() {
 	global $wp;
-	return isset( $wp->request ) && 'crm-test' === trim( $wp->request, '/' );
+	return isset( $wp->request ) && in_array( trim( $wp->request, '/' ), array( 'crm-test', 'crm-test/thank-you' ), true );
 }
 
 /** Serve a separate test URL without creating or modifying homepage content. */
@@ -18,7 +18,10 @@ function horn_free_theme_crm_test_page() {
 	nocache_headers();
 	header( 'X-Robots-Tag: noindex, nofollow, noarchive', true );
 	remove_action( 'wp_head', 'rel_canonical' );
-	add_filter( 'pre_get_document_title', static function () { return 'CRM integration test — Horn Free India'; } );
+	add_filter( 'pre_get_document_title', static function () {
+		global $wp;
+		return 'crm-test/thank-you' === trim( $wp->request, '/' ) ? 'Thank you — Horn Free India' : 'CRM integration test — Horn Free India';
+	} );
 	require get_template_directory() . '/template-parts/crm-test-page.php';
 	exit;
 }
@@ -44,7 +47,10 @@ function horn_free_theme_crm_test_assets() {
 	' );
 	$path = get_template_directory() . '/assets/js/crm-test.js';
 	wp_enqueue_script( 'horn-free-crm-test', get_template_directory_uri() . '/assets/js/crm-test.js', array(), filemtime( $path ), true );
-	wp_localize_script( 'horn-free-crm-test', 'hfiCrmTest', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
+	wp_localize_script( 'horn-free-crm-test', 'hfiCrmTest', array(
+		'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+		'thankYouUrl' => home_url( '/crm-test/thank-you/' ),
+	) );
 }
 add_action( 'wp_enqueue_scripts', 'horn_free_theme_crm_test_assets', 20 );
 
@@ -171,6 +177,34 @@ function horn_free_theme_crm_test_validation_message( $body ) {
 	return $details ? substr( implode( ' ', $details ), 0, 600 ) : 'The CRM did not provide field details. Ask the CRM developer to check the validation rules or duplicate-email restriction.';
 }
 
+/** Recognize an explicit duplicate-email rejection without masking other errors. */
+function horn_free_theme_crm_test_duplicate_email( $body ) {
+	if ( ! is_array( $body ) ) {
+		return false;
+	}
+	$messages = array();
+	foreach ( array( 'message', 'error', 'code' ) as $field ) {
+		if ( isset( $body[ $field ] ) && is_string( $body[ $field ] ) ) {
+			$messages[] = $body[ $field ];
+		}
+	}
+	if ( isset( $body['errors']['email'] ) ) {
+		$email_errors = (array) $body['errors']['email'];
+		array_walk_recursive( $email_errors, static function ( $message ) use ( &$messages ) {
+			if ( is_string( $message ) ) {
+				$messages[] = 'email ' . $message;
+			}
+		} );
+	}
+	foreach ( $messages as $message ) {
+		$message = str_replace( array( '_', '-' ), ' ', strtolower( $message ) );
+		if ( false !== strpos( $message, 'email' ) && preg_match( '/already.{0,40}(taken|registered|used|exists|exist)|duplicate|email.{0,30}(exists|taken|not unique)/', $message ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** Only this test action contacts the CRM; homepage handlers remain independent. */
 function horn_free_theme_crm_test_submit() {
 	check_ajax_referer( 'hfi_crm_test', 'nonce' );
@@ -222,6 +256,16 @@ function horn_free_theme_crm_test_submit() {
 	}
 	$code = wp_remote_retrieve_response_code( $response );
 	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+	$rejected = $code < 200 || $code >= 300 || ( is_array( $body ) && ( ( isset( $body['success'] ) && false === $body['success'] ) || ! empty( $body['error'] ) ) );
+	if ( $rejected && horn_free_theme_crm_test_duplicate_email( $body ) ) {
+		delete_option( $key );
+		delete_transient( $rate_key );
+		wp_send_json_error( array(
+			'message' => 'This email is already registered. Thank you for supporting Horn Free India — you do not need to submit again.',
+			'code' => 'email_exists',
+			'attempted' => false,
+		), 422 );
+	}
 	if ( 422 === $code ) {
 		// A validation rejection can be corrected and explicitly submitted again.
 		delete_option( $key );

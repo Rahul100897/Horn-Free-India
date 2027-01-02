@@ -1,6 +1,22 @@
 <?php
 /** Dedicated CRM test view, served only by the theme route. */
 defined( 'ABSPATH' ) || exit;
+global $wp;
+if ( 'crm-test/thank-you' === trim( $wp->request, '/' ) ) {
+	get_header();
+	?>
+	<main id="main" class="section">
+		<div class="container crm-test-shell">
+			<p class="eyebrow">Horn Free India</p>
+			<h1 class="section-title">Thank you for adding your voice!</h1>
+			<p class="lede">Together, we can make our roads calmer, safer and quieter.</p>
+			<p><a class="btn btn-primary" href="<?php echo esc_url( home_url( '/' ) ); ?>">Back to home</a></p>
+		</div>
+	</main>
+	<?php
+	get_footer();
+	return;
+}
 $crm_states = horn_free_theme_crm_test_states();
 get_header();
 ?>
