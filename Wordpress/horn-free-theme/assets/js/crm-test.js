@@ -4,6 +4,14 @@
   if (!form) return;
   var attempted = false;
   var busy = false;
+  var production = !!hfiCrmTest.isProduction;
+  var submitLabel = production ? "Join the movement" : "Submit test & send emails";
+  var uncertainMessage = "We could not confirm your submission. Please check your inbox before trying again.";
+  // A cached homepage must not share a submission ID between visitors.
+  var requestId = form.elements.namedItem("request_id");
+  if (requestId && window.crypto && window.crypto.randomUUID) {
+    requestId.value = window.crypto.randomUUID();
+  }
   var state = form.elements.namedItem("state");
   var country = form.elements.namedItem("country");
   var email = form.elements.namedItem("email");
@@ -60,7 +68,7 @@
     var status = document.getElementById("crm-test-status");
     var duplicateEmail = false;
     button.disabled = true;
-    button.textContent = "Submitting to CRM…";
+    button.textContent = "Submitting…";
     status.textContent = "Please wait. Submit only once.";
     form.setAttribute("aria-busy", "true");
     try {
@@ -77,17 +85,17 @@
           email.setAttribute("aria-invalid", "true");
           email.setAttribute("aria-describedby", "crm-test-status");
         }
-        throw new Error(result.data && result.data.message ? result.data.message : "The request could not be confirmed. Check the CRM before retrying.");
+        throw new Error(result.data && result.data.message ? result.data.message : uncertainMessage);
       }
       status.textContent = result.data.message;
-      button.textContent = "Test submitted";
+      button.textContent = "Submitted";
       window.location.assign(hfiCrmTest.thankYouUrl);
     } catch (error) {
       // A lost response is ambiguous: do not automatically resend an email-triggering POST.
       if (!(error instanceof Error) || !error.message) attempted = true;
       if (error instanceof TypeError || error instanceof SyntaxError) attempted = true;
-      status.textContent = attempted ? (error.message || "Check the CRM before retrying.") : error.message;
-      button.textContent = attempted ? "Check CRM before another test" : "Submit test & send emails";
+      status.textContent = attempted ? uncertainMessage : (error.message || "Please check your details and try again.");
+      button.textContent = attempted ? "Please check your inbox" : submitLabel;
     } finally {
       busy = false;
       form.removeAttribute("aria-busy");
