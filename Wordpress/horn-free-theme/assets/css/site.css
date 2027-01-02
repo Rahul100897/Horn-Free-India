@@ -204,7 +204,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 
 /* ---------- Take Action ---------- */
 .action-flow { display: grid; gap: 1.3rem; grid-template-columns: 1fr; margin-top: 2rem; }
-.step {
+.action-form { margin-top: 2rem; }
+.join-card { max-width: 780px; }
+.step, .join-card {
   background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
   border-radius: var(--radius); padding: 1.5rem;
 }
@@ -215,11 +217,11 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
   display: grid; place-items: center; font-family: var(--serif);
 }
 .step-head h3 { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; margin: 0; color: #fff; }
-.step-copy { color: var(--dark-soft); margin: 0 0 1.2rem; }
+.step-copy, .join-card-copy { color: var(--dark-soft); margin: 0 0 1.2rem; }
 .step-fine { font-size: 0.85rem; color: var(--dark-soft); margin: 0.8rem 0 0; }
 .step-locked { opacity: 0.45; filter: grayscale(0.3); transition: opacity .4s ease, filter .4s ease; }
 .step-unlocked { opacity: 1; filter: none; }
-.step-primary { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.075); }
+.step-primary, .join-card { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.075); }
 
 /* Form */
 .join-form { display: grid; gap: 1rem; }
